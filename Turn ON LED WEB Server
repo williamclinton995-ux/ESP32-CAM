@@ -1,0 +1,78 @@
+#include <WiFi.h>
+#include <WebServer.h>
+
+// ===== Wi-Fi credentials =====
+const char* ssid = "xxx";
+const char* password = "xxx";
+
+// Create web server on port 80
+WebServer server(80);
+
+// LED pin definition (GPIO 33 for ESP32-CAM)
+#define LED_PIN 4
+bool ledState = LOW;
+
+// ===== HTML content for the web interface =====
+String htmlPage() {
+  String html = "<!DOCTYPE html><html>";
+  html += "<head><meta name='viewport' content='width=device-width, initial-scale=1'>";
+  html += "<style>body{font-family:Arial;text-align:center;background:#0a0a0a;color:white;}";
+  html += ".btn{padding:15px 30px;font-size:22px;margin:10px;border:none;border-radius:10px;cursor:pointer;}";
+  html += ".on{background:lime;color:black;}.off{background:red;color:white;}</style></head>";
+  html += "<body><h2>ESP32-CAM Web LED Control</h2>";
+  html += "<p>LED is now: <strong>" + String(ledState ? "ON" : "OFF") + "</strong></p>";
+  html += "<a href='/on'><button class='btn on'>TURN ON</button></a>";
+  html += "<a href='/off'><button class='btn off'>TURN OFF</button></a>";
+  html += "</body></html>";
+  return html;
+}
+
+// ===== Handle root page (main interface) =====
+void handleRoot() {
+  server.send(200, "text/html", htmlPage());
+}
+
+// ===== Handle /on URL =====
+void handleOn() {
+  digitalWrite(LED_PIN, HIGH);   // Turn LED ON
+  ledState = HIGH;
+  server.send(200, "text/html", htmlPage());
+}
+
+// ===== Handle /off URL =====
+void handleOff() {
+  digitalWrite(LED_PIN, LOW);    // Turn LED OFF
+  ledState = LOW;
+  server.send(200, "text/html", htmlPage());
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, LOW);
+
+  // ===== Connect to Wi-Fi =====
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting to Wi-Fi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nWi-Fi connected!");
+  Serial.print("Web Server running at: http://");
+  Serial.println(WiFi.localIP());
+
+  // ===== Define web server routes =====
+  server.on("/", handleRoot);  // Home page
+  server.on("/on", handleOn);  // LED ON page
+  server.on("/off", handleOff); // LED OFF page
+
+  // Start web server
+  server.begin();
+  Serial.println("HTTP server started");
+}
+
+void loop() {
+  // Handle incoming HTTP requests
+  server.handleClient();
+}
